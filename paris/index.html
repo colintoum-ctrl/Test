@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pronos et combinés</title>
-<meta name="claude:search" content="Plateforme de pronostics sportifs qui charge les matchs du jour : football, tennis, basket, rugby, hockey et autres sports avec probabilités, cotes et value bets. On filtre par sport et par jour, on choisit ses pronostics et on reçoit des combinés conseillés de trois sélections au plus (sûr, équilibré, audacieux) avec mise suggérée, et on suit ses tickets gagnés ou perdus. Style tableau d'affichage de stade, vert gazon et jaune.">
+<meta name="claude:search" content="Plateforme de pronostics sportifs qui charge les matchs du jour pariables sur Betclic : football, tennis, basket, rugby, hockey et autres sports avec probabilités, cotes et value bets. On filtre par sport et par jour, on choisit ses pronostics et on reçoit des combinés conseillés de trois sélections au plus (sûr, équilibré, audacieux) avec mise suggérée, et on suit ses tickets gagnés ou perdus. Style tableau d'affichage de stade, vert gazon et jaune.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -165,7 +165,7 @@ footer p{margin:4px 0;max-width:90ch}
 </div></section>
 
 <footer class="band"><div class="wrap">
-<p>Les probabilités sont des estimations, pas des certitudes. Les cotes chargées par Claude sont indicatives : vérifiez-les chez votre opérateur avant de jouer. Les combinés supposent des matchs indépendants.</p>
+<p>Les probabilités sont des estimations, pas des certitudes. Seules les compétitions proposées sur Betclic en France sont affichées (pas de tennis Challenger, ITF ni exhibitions). Les cotes chargées par Claude sont indicatives : vérifiez-les sur Betclic avant de jouer. Les combinés supposent des matchs indépendants.</p>
 <p>Jeu interdit aux mineurs. Jouer comporte des risques : endettement, isolement, dépendance. Pour être aidé, Joueurs Info Service : 09 74 75 13 13 (appel non surtaxé).</p>
 </div></footer>
 
@@ -289,40 +289,38 @@ async function setStatus(id,s){const t=tickets.find(x=>x.id===id);if(!t||t.statu
 async function delTicket(id){tickets=tickets.filter(x=>x.id!==id);renderTickets();if(db)try{await db.doc(TK()+"/"+id).delete()}catch{}}
 
 const GROUPS=[
- ["foot","Ligue 1, Ligue 2, Premier League et Championship anglais"],
- ["foot","Liga espagnole, Serie A italienne, Bundesliga allemande et coupes nationales"],
- ["foot","coupes d'Europe, Coupe de France, Liga Portugal, Eredivisie, Pro League belge, Süper Lig, Écosse, Arabie saoudite, MLS, Amérique du Sud et compétitions internationales"],
- ["tennis","tennis (ATP, WTA, Challenger, exhibitions et compétitions par équipes)"],
- ["basket","NBA"],
- ["basket","Euroligue, Eurocoupe, Betclic Élite, Liga ACB et autres championnats de basket"],
- ["rugby","Top 14, Pro D2, Champions Cup, Challenge Cup, Premiership, URC et Super Rugby"],
- ["hockey","NHL, KHL, SHL, Liiga, DEL, Ligue Magnus et Ligue des champions de hockey"],
- ["hand","Starligue, Bundesliga de handball, Ligue des champions et grandes compétitions de handball masculin et féminin"],
- ["volley","volley-ball (Ligue A, Serie A, PlusLiga, Ligue des champions)"],
- ["nfl","NFL et football universitaire NCAA"],
- ["mma","MMA (UFC, PFL, Bellator) et boxe professionnelle"],
- ["darts","fléchettes (PDC, championnat du monde et autres tournois)"]
+ [["foot"],"football : Ligue 1, Ligue 2, Premier League et Championship anglais"],
+ [["foot"],"football : Liga, Serie A, Bundesliga et coupes nationales (Coupe de France, FA Cup, Coupe du Roi, Coupe d'Italie, DFB Pokal)"],
+ [["foot"],"football : coupes d'Europe, Liga Portugal, Eredivisie, Pro League belge, Süper Lig, Écosse, Saudi Pro League, MLS et grands championnats sud-américains"],
+ [["basket"],"basket : NBA"],
+ [["basket"],"basket : Euroligue, Eurocoupe, Betclic Élite et Liga ACB"],
+ [["rugby"],"rugby : Top 14, Pro D2, Champions Cup, Challenge Cup, Premiership, URC et Super Rugby"],
+ [["hockey"],"hockey sur glace : NHL, Ligue Magnus, KHL, SHL, Liiga et DEL"],
+ [["hand","volley"],"handball (Starligue, Bundesliga, Ligue des champions, grandes compétitions internationales) et volley-ball (Ligue A, Serie A, PlusLiga, Ligue des champions)"],
+ [["tennis","darts"],"tennis : tableaux principaux ATP et WTA, Grands Chelems, Coupe Davis et United Cup UNIQUEMENT (jamais de Challenger, ITF, UTR ni exhibitions) ; et fléchettes PDC"],
+ [["nfl","mma"],"football américain NFL et NCAA ; MMA (UFC, PFL) et grands combats de boxe"]
 ];
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g,"");
 const mkey=m=>m.sport+"|"+norm(m.home)+"|"+norm(m.away)+"|"+(m.date||"");
-function clean(arr,sp){
- return arr.filter(x=>x&&x.home&&x.away&&Array.isArray(x.m)).map((x,i)=>({id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,sport:sp,comp:String(x.comp||""),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:/^\d{1,2}:\d{2}$/.test(x.time)?x.time.padStart(5,"0"):"",home:String(x.home),away:String(x.away),an:String(x.an||""),src:Array.isArray(x.src)?x.src.filter(s=>s&&typeof s.url==="string").map(s=>({url:s.url,title:String(s.title||"")})):[],ex:false,
+const BAN=/challenger|\bitf\b|\butr\b|exhibition|exhib|futures|\bm15\b|\bm25\b|\bw15\b|\bw35\b|\bw50\b|\bw75\b|\bw100\b/i;
+function clean(arr,sps){
+ return arr.filter(x=>x&&x.home&&x.away&&Array.isArray(x.m)&&!BAN.test(String(x.comp||""))).map((x,i)=>({id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,sport:sps.includes(x.sport)?x.sport:sps[0],comp:String(x.comp||""),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:/^\d{1,2}:\d{2}$/.test(x.time)?x.time.padStart(5,"0"):"",home:String(x.home),away:String(x.away),an:String(x.an||""),src:Array.isArray(x.src)?x.src.filter(s=>s&&typeof s.url==="string").map(s=>({url:s.url,title:String(s.title||"")})):[],ex:false,
   m:x.m.filter(y=>y&&+y.o>1&&+y.p>0&&+y.p<1).map((y,j)=>({k:String(y.k||j),l:String(y.l||y.k),o:+(+y.o).toFixed(2),p:+(+y.p).toFixed(3)}))})).filter(x=>x.m.length&&(!x.date||x.date>=plus(0)));
 }
 async function loadReal(){
  if(!sample||busy)return;busy=true;const btn=$("loadBtn"),label=btn.textContent;btn.disabled=true;renderList();
  const now=new Date(),ds=now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
- const todo=GROUPS.filter(g=>sport==="all"||g[0]===sport);
+ const todo=GROUPS.filter(g=>sport==="all"||g[0].includes(sport));
  let done=0,found=0,fails=0,cleared=false,limited=false;
  const prog=()=>{btn.textContent=`Chargement… ${done}/${todo.length}`;$("status").textContent=`Claude parcourt ${todo.length} catégories de compétitions : ${done} terminées, ${found} matchs trouvés. Les matchs s'ajoutent au fur et à mesure.`};
  prog();
- const one=async([sp,scope])=>{
-  const prompt=`Nous sommes le ${ds} (heure de Paris). Cherche sur le web TOUS les matchs programmés en ${scope} aujourd'hui ${plus(0)}, y compris ceux de la nuit suivante jusqu'à 6h du matin (heure de Paris), pas seulement les affiches : liste chaque rencontre du calendrier, jusqu'à 20 matchs, dans l'ordre chronologique. N'invente aucun match : si une compétition ne joue pas aujourd'hui, ignore-la ; si rien n'est programmé, renvoie [].
-Pour chaque match, trouve les cotes actuelles des bookmakers (ou une estimation réaliste si introuvable) et estime TES probabilités à partir de la forme, des absences, des confrontations et du contexte ; reste proche de la probabilité implicite sans marge sauf si l'analyse justifie un écart.
-Réponds UNIQUEMENT en JSON : un tableau d'objets {"comp": compétition, "date": "AAAA-MM-JJ" heure de Paris, "time": "HH:MM" heure de Paris, "home", "away", "an": une phrase d'analyse en français avec un fait précis, "src":[{"url","title"}] (1 source https), "m":[{"k": code court unique (1, N, 2, +2,5, BTTS...), "l": libellé du pari, "o": cote décimale, "p": probabilité entre 0 et 1}] avec 2 ou 3 marchés}. Pas de "N" pour un sport sans nul. Les probabilités 1/N/2 d'un match somment à 1.`;
+ const one=async([sps,scope])=>{
+  const prompt=`Nous sommes le ${ds} (heure de Paris). Cherche sur le web les matchs programmés aujourd'hui ${plus(0)} (et la nuit suivante jusqu'à 6h, heure de Paris) en ${scope}. Ne garde que des matchs sur lesquels on peut parier sur Betclic en France (offre autorisée par l'ANJ). Liste chaque rencontre, pas seulement les affiches, jusqu'à 15 matchs, dans l'ordre chronologique. N'invente aucun match ; si rien n'est programmé, renvoie [].
+Cotes : celles de Betclic si tu les trouves, sinon celles d'un autre bookmaker ou une estimation réaliste. Probabilités : les tiennes, d'après forme, absences et contexte ; proches de la probabilité implicite sans marge sauf raison claire.
+Réponds UNIQUEMENT en JSON, sans texte autour : un tableau d'objets {"sport": un de ${JSON.stringify(sps)}, "comp", "date": "AAAA-MM-JJ", "time": "HH:MM" (heure de Paris), "home", "away", "an": une phrase courte en français avec un fait précis, "src":[{"url","title"}] (1 source https), "m":[{"k": code court (1, N, 2, +2,5…), "l": libellé, "o": cote décimale, "p": probabilité 0-1}] avec 2 ou 3 marchés}. Pas de "N" sans match nul possible. Les probabilités 1/N/2 somment à 1.`;
   try{
-   const r=await sample.json(prompt,{webSearch:true});
-   const nw=clean(Array.isArray(r)?r:r?.matches||[],sp);
+   let r;try{r=await sample.json(prompt,{webSearch:true,modelTier:"quick"})}catch(e){if(e?.code!=="rate_limited")throw e;await new Promise(z=>setTimeout(z,8000));r=await sample.json(prompt,{webSearch:true,modelTier:"quick"})}
+   const nw=clean(Array.isArray(r)?r:r?.matches||[],sps);
    if(!cleared){cleared=true;matches=matches.filter(m=>sport!=="all"&&m.sport!==sport)}
    const seen=new Set(matches.map(mkey));
    for(const m of nw)if(!seen.has(mkey(m))){seen.add(mkey(m));matches.push(m);found++}
@@ -331,9 +329,9 @@ Réponds UNIQUEMENT en JSON : un tableau d'objets {"comp": compétition, "date":
   done++;prog();
  };
  const q=todo.slice();
- await Promise.all(Array.from({length:Math.min(4,q.length)},async()=>{while(q.length&&!limited)await one(q.shift())}));
+ await Promise.all(Array.from({length:q.length},async()=>{while(q.length&&!limited)await one(q.shift())}));
  const t=new Date();
- $("status").textContent=(found?`${found} matchs du jour chargés à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Cotes indicatives, à vérifier chez votre opérateur.`:"Aucun match trouvé.")+(limited?" Limite de demandes atteinte : relancez dans quelques minutes pour compléter.":fails?` ${fails} catégorie(s) n'ont pas répondu, relancez pour les compléter.`:"");
+ $("status").textContent=(found?`${found} matchs du jour chargés à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Uniquement des compétitions proposées sur Betclic. Cotes indicatives, à vérifier sur Betclic avant de jouer.`:"Aucun match trouvé.")+(limited?" Limite de demandes atteinte : relancez dans quelques minutes pour compléter.":fails?` ${fails} catégorie(s) n'ont pas répondu, relancez pour les compléter.`:"");
  btn.textContent=label;btn.disabled=false;busy=false;all();
  if(db&&found)try{await db.doc(CACHE()).set({at:t.getTime(),day:plus(0),matches})}catch{}
 }
