@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pronos et combinés</title>
-<meta name="claude:search" content="Plateforme de pronostics sportifs : matchs de football, tennis, basket, rugby, hockey et autres sports avec probabilités, cotes et value bets. On filtre par sport et par jour, on choisit ses pronostics et on reçoit des combinés conseillés de trois sélections au plus (sûr, équilibré, audacieux) avec mise suggérée, et on suit ses tickets gagnés ou perdus. Style tableau d'affichage de stade, vert gazon et jaune.">
+<meta name="claude:search" content="Plateforme de pronostics sportifs qui charge les matchs du jour : football, tennis, basket, rugby, hockey et autres sports avec probabilités, cotes et value bets. On filtre par sport et par jour, on choisit ses pronostics et on reçoit des combinés conseillés de trois sélections au plus (sûr, équilibré, audacieux) avec mise suggérée, et on suit ses tickets gagnés ou perdus. Style tableau d'affichage de stade, vert gazon et jaune.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -117,7 +117,7 @@ footer p{margin:4px 0;max-width:90ch}
 <div class="top">
 <div>
 <h1>Pronos et combinés</h1>
-<p class="sub">Probabilités, value bets et combinés conseillés sur tous les sports. Cliquez une cote pour l'ajouter à votre ticket.</p>
+<p class="sub">Les matchs du jour sur tous les sports, avec probabilités, value bets et combinés conseillés. Cliquez une cote pour l'ajouter à votre ticket.</p>
 </div>
 <div class="kpis" id="kpis"></div>
 </div>
@@ -128,11 +128,11 @@ footer p{margin:4px 0;max-width:90ch}
 <main class="band"><div class="wrap grid">
 <section>
 <div class="bar">
-<h2 id="listTitle">Matchs à venir</h2>
-<button class="load" id="loadBtn" hidden>Charger les vrais matchs avec Claude</button>
+<h2 id="listTitle">Matchs du jour</h2>
+<button class="load" id="loadBtn" hidden>Actualiser les matchs du jour</button>
 </div>
 <nav class="days" id="days" aria-label="Jours"></nav>
-<p class="status" id="status">Exemples de démonstration : matchs et cotes fictifs. Chargez les vrais matchs pour des pronostics à jour.</p>
+<p class="status" id="status">Connexion à Claude pour charger les matchs du jour…</p>
 <div id="list"></div>
 </section>
 <aside>
@@ -173,21 +173,10 @@ footer p{margin:4px 0;max-width:90ch}
 {
 const SPORTS=[["all","Tous"],["foot","Football"],["tennis","Tennis"],["basket","Basket"],["rugby","Rugby"],["hockey","Hockey"],["hand","Handball"],["volley","Volley"],["nfl","Football US"],["mma","MMA / Boxe"],["darts","Fléchettes"]];
 const NAME=Object.fromEntries(SPORTS);
-const SAMPLE=[
-{sport:"foot",comp:"Ligue 1",d:0,t:"21:00",home:"Lyon",away:"Lens",an:"Lyon invaincu à domicile sur ses 6 derniers matchs, Lens sans deux titulaires en défense.",m:[["1","Lyon",2.05,.52],["N","Nul",3.5,.26],["2","Lens",3.6,.22],["+2,5","Plus de 2,5 buts",1.85,.56]]},
-{sport:"foot",comp:"Premier League",d:1,t:"16:00",home:"Arsenal",away:"Brentford",an:"Écart de niveau net, Arsenal concède très peu à l'Emirates.",m:[["1","Arsenal",1.42,.75],["N","Nul",4.8,.16],["2","Brentford",7.5,.09],["BTTS","Les deux marquent",2.0,.46]]},
-{sport:"tennis",comp:"ATP 500",d:1,t:"14:30",home:"J. Sinner",away:"T. Fritz",an:"Sinner mène 6-1 dans les confrontations, surface dure rapide favorable.",m:[["1","Sinner",1.30,.80],["2","Fritz",3.6,.20],["-22,5","Moins de 22,5 jeux",1.80,.58]]},
-{sport:"basket",comp:"NBA",d:1,t:"02:00",home:"Celtics",away:"Hornets",an:"Boston en back-to-back mais très large favori, Charlotte 27e en défense.",m:[["1","Celtics -9,5",1.90,.55],["2","Hornets +9,5",1.90,.45],["+","Plus de 224,5 pts",1.90,.49]]},
-{sport:"rugby",comp:"Top 14",d:1,t:"21:05",home:"Toulouse",away:"Perpignan",an:"Toulouse quasi imbattable à domicile, bonus offensif probable.",m:[["1","Toulouse",1.08,.94],["1-13","Toulouse -13,5",1.75,.63],["2","Perpignan",8.0,.06]]},
-{sport:"hockey",comp:"NHL",d:0,t:"23:30",home:"Rangers",away:"Devils",an:"Derby serré, les gardiens titulaires sont confirmés.",m:[["1","Rangers",2.10,.49],["2","Devils",1.80,.51],["+5,5","Plus de 5,5 buts",1.95,.52]]},
-{sport:"hand",comp:"Starligue",d:2,t:"20:00",home:"PSG Handball",away:"Nantes",an:"Choc au sommet, Nantes a battu Paris lors de la dernière confrontation.",m:[["1","PSG",1.55,.64],["N","Nul",9.0,.07],["2","Nantes",2.55,.29]]},
-{sport:"mma",comp:"UFC",d:2,t:"04:00",home:"Combattant A",away:"Combattant B",an:"Large avantage en lutte pour A, B dangereux debout au premier round.",m:[["1","Combattant A",1.65,.63],["2","Combattant B",2.25,.37],["KO","Victoire avant la limite",1.70,.55]]}
-];
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function plus(n){const d=new Date();d.setDate(d.getDate()+n);return ymd(d)}
 function dayLabel(s){if(!s)return "Date à confirmer";if(s===plus(0))return "Aujourd'hui";if(s===plus(1))return "Demain";const[y,m,d]=s.split("-").map(Number);const t=new Date(y,m-1,d).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"short"});return t[0].toUpperCase()+t.slice(1)}
-const exMatches=()=>SAMPLE.map((x,i)=>({id:"ex"+i,sport:x.sport,comp:x.comp,date:plus(x.d),time:x.t,home:x.home,away:x.away,an:x.an,src:[],ex:true,m:x.m.map(([k,l,o,p])=>({k,l,o,p}))}));
-let matches=exMatches();
+let matches=[];
 let sport="all",day="all",slip=[],tickets=[],db=null,uid=null,sample=null,busy=false;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -208,18 +197,18 @@ function renderDays(){
 function renderSports(){
  renderDays();
  $("sports").innerHTML=SPORTS.map(([k,l])=>{const n=k==="all"?byDay().length:byDay().filter(m=>m.sport===k).length;return `<button data-s="${k}" aria-pressed="${k===sport}">${l}${n?` (${n})`:""}</button>`}).join("");
- $("listTitle").textContent=(sport==="all"?"Matchs":NAME[sport])+(day==="all"?" à venir":" · "+dayLabel(day));
- if(!busy)$("loadBtn").textContent=sport==="all"?"Charger les vrais matchs avec Claude":"Charger les vrais matchs : "+NAME[sport];
+ $("listTitle").textContent=(sport==="all"?"Matchs":NAME[sport])+(day==="all"?" du jour":" · "+dayLabel(day));
+ if(!busy)$("loadBtn").textContent=sport==="all"?"Actualiser les matchs du jour":"Actualiser : "+NAME[sport];
 }
 function best(m){return m.m.reduce((a,b)=>ev(b)>ev(a)?b:a)}
 function renderList(){
  const L=vis();
- if(!L.length){$("list").innerHTML=`<div class="match"><p class="ana">Aucun match pour ce sport ce jour-là. Utilisez le bouton jaune pour demander à Claude les prochaines rencontres.</p></div>`;return}
+ if(!L.length){$("list").innerHTML=`<div class="match"><p class="ana">${busy?"Claude parcourt le programme du jour, sport par sport. Les matchs apparaissent ici dès qu'ils sont trouvés.":matches.length?"Aucun match pour ce sport aujourd'hui.":sample?"Aucun match chargé. Utilisez le bouton jaune pour relancer la recherche.":"Aucun match chargé."}</p></div>`;return}
  $("list").innerHTML=L.map(m=>{
   const b=best(m),fav=m.m.slice().sort((a,c)=>c.p-a.p)[0];
   const outs=m.m.filter(x=>/^(1|N|2)$/.test(x.k));
   const cols=["var(--win)","var(--mute)","var(--loss)"];
-  return `<article class="match"><div class="mh"><span>${esc(NAME[m.sport]||m.sport)} · ${esc(m.comp)}</span><span>${esc(m.date?dayLabel(m.date)+" "+(m.time||""):m.when||"")}${m.ex?" · exemple":""}</span></div>
+  return `<article class="match"><div class="mh"><span>${esc(NAME[m.sport]||m.sport)} · ${esc(m.comp)}</span><span>${esc(m.date?dayLabel(m.date)+" "+(m.time||""):m.when||"")}</span></div>
   <div class="teams">${esc(m.home)}<i>vs</i>${esc(m.away)}</div>
   <div class="mk">${m.m.map(x=>{const id=key(m.id,x.k),v=ev(x);return `<button class="pick${v>0.02?" val":""}" data-id="${esc(id)}" aria-pressed="${slip.includes(id)}"><span class="lb">${esc(x.l)}</span><span class="od">${f2(x.o)}</span><span class="pr">${pc(x.p)}${v>0.02?" · value +"+Math.round(v*100)+" %":""}</span></button>`}).join("")}</div>
   ${outs.length>1?`<div class="meter" title="Probabilités 1 N 2">${outs.map((x,i)=>`<span style="width:${x.p*100}%;background:${cols[outs.length===2&&i===1?2:i]}"></span>`).join("")}</div>`:""}
@@ -269,7 +258,7 @@ function renderTickets(){
  <div class="st">${[["open","En cours"],["won","Gagné"],["lost","Perdu"]].map(([k,l])=>`<button data-tk="${esc(t.id)}" data-st="${k}" aria-pressed="${t.status===k}">${l}</button>`).join("")}<button data-del="${esc(t.id)}" aria-label="Supprimer">✕</button></div></div>`).join(""):`<p class="note">${db?"Aucun ticket enregistré pour l'instant.":"Connectez-vous à claude.ai pour conserver vos tickets ; sinon ils restent jusqu'au rechargement de la page."}</p>`;
 }
 function all(){renderSports();renderList();renderSlip();renderCombos();renderKpis()}
-function snap(){window.claude?.hot?.snapshot?.(()=>({slip,sport,day,matches,bank:$("bank").value,stake:$("stake").value}))}
+function snap(){window.claude?.hot?.snapshot?.(()=>({slip,sport,day,matches,loaded:plus(0),bank:$("bank").value,stake:$("stake").value}))}
 
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button");if(!t)return;
@@ -321,20 +310,20 @@ function clean(arr,sp){
   m:x.m.filter(y=>y&&+y.o>1&&+y.p>0&&+y.p<1).map((y,j)=>({k:String(y.k||j),l:String(y.l||y.k),o:+(+y.o).toFixed(2),p:+(+y.p).toFixed(3)}))})).filter(x=>x.m.length&&(!x.date||x.date>=plus(0)));
 }
 async function loadReal(){
- if(!sample||busy)return;busy=true;const btn=$("loadBtn"),label=btn.textContent;btn.disabled=true;
+ if(!sample||busy)return;busy=true;const btn=$("loadBtn"),label=btn.textContent;btn.disabled=true;renderList();
  const now=new Date(),ds=now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const todo=GROUPS.filter(g=>sport==="all"||g[0]===sport);
  let done=0,found=0,fails=0,cleared=false,limited=false;
  const prog=()=>{btn.textContent=`Chargement… ${done}/${todo.length}`;$("status").textContent=`Claude parcourt ${todo.length} catégories de compétitions : ${done} terminées, ${found} matchs trouvés. Les matchs s'ajoutent au fur et à mesure.`};
  prog();
  const one=async([sp,scope])=>{
-  const prompt=`Nous sommes le ${ds} (heure de Paris). Cherche sur le web TOUS les matchs programmés en ${scope} entre aujourd'hui (${plus(0)}) et le ${plus(2)} inclus, pas seulement les affiches : liste chaque rencontre du calendrier, jusqu'à 18 matchs, en commençant par les plus proches. N'invente aucun match : si une compétition ne joue pas ces jours-là, ignore-la ; si rien n'est programmé, renvoie [].
+  const prompt=`Nous sommes le ${ds} (heure de Paris). Cherche sur le web TOUS les matchs programmés en ${scope} aujourd'hui ${plus(0)}, y compris ceux de la nuit suivante jusqu'à 6h du matin (heure de Paris), pas seulement les affiches : liste chaque rencontre du calendrier, jusqu'à 20 matchs, dans l'ordre chronologique. N'invente aucun match : si une compétition ne joue pas aujourd'hui, ignore-la ; si rien n'est programmé, renvoie [].
 Pour chaque match, trouve les cotes actuelles des bookmakers (ou une estimation réaliste si introuvable) et estime TES probabilités à partir de la forme, des absences, des confrontations et du contexte ; reste proche de la probabilité implicite sans marge sauf si l'analyse justifie un écart.
 Réponds UNIQUEMENT en JSON : un tableau d'objets {"comp": compétition, "date": "AAAA-MM-JJ" heure de Paris, "time": "HH:MM" heure de Paris, "home", "away", "an": une phrase d'analyse en français avec un fait précis, "src":[{"url","title"}] (1 source https), "m":[{"k": code court unique (1, N, 2, +2,5, BTTS...), "l": libellé du pari, "o": cote décimale, "p": probabilité entre 0 et 1}] avec 2 ou 3 marchés}. Pas de "N" pour un sport sans nul. Les probabilités 1/N/2 d'un match somment à 1.`;
   try{
    const r=await sample.json(prompt,{webSearch:true});
    const nw=clean(Array.isArray(r)?r:r?.matches||[],sp);
-   if(!cleared){cleared=true;matches=matches.filter(m=>!m.ex&&sport!=="all"&&m.sport!==sport)}
+   if(!cleared){cleared=true;matches=matches.filter(m=>sport!=="all"&&m.sport!==sport)}
    const seen=new Set(matches.map(mkey));
    for(const m of nw)if(!seen.has(mkey(m))){seen.add(mkey(m));matches.push(m);found++}
    slip=slip.filter(find);all();snap();
@@ -344,29 +333,32 @@ Réponds UNIQUEMENT en JSON : un tableau d'objets {"comp": compétition, "date":
  const q=todo.slice();
  await Promise.all(Array.from({length:Math.min(4,q.length)},async()=>{while(q.length&&!limited)await one(q.shift())}));
  const t=new Date();
- $("status").textContent=(found?`${found} matchs chargés le ${t.toLocaleDateString("fr-FR")} à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} sur les 3 prochains jours. Cotes indicatives, à vérifier chez votre opérateur.`:"Aucun match trouvé.")+(limited?" Limite de demandes atteinte : relancez dans quelques minutes pour compléter.":fails?` ${fails} catégorie(s) n'ont pas répondu, relancez pour les compléter.`:"");
- btn.textContent=label;btn.disabled=false;busy=false;
- if(db&&found)try{await db.doc(CACHE()).set({at:t.getTime(),matches:matches.filter(m=>!m.ex)})}catch{}
+ $("status").textContent=(found?`${found} matchs du jour chargés à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Cotes indicatives, à vérifier chez votre opérateur.`:"Aucun match trouvé.")+(limited?" Limite de demandes atteinte : relancez dans quelques minutes pour compléter.":fails?` ${fails} catégorie(s) n'ont pas répondu, relancez pour les compléter.`:"");
+ btn.textContent=label;btn.disabled=false;busy=false;all();
+ if(db&&found)try{await db.doc(CACHE()).set({at:t.getTime(),day:plus(0),matches})}catch{}
 }
 
 function start(d){
- if(d&&Array.isArray(d.matches)&&d.matches.length){matches=d.matches.some(m=>m.ex)?exMatches():d.matches;day=d.day||"all";slip=(d.slip||[]).filter(find);sport=d.sport||"all";if(d.bank)$("bank").value=d.bank;if(d.stake!=null)$("stake").value=d.stake;
-  if(!matches.some(m=>m.ex))$("status").textContent="Matchs chargés précédemment par Claude. Cotes indicatives."}
+ if(d&&Array.isArray(d.matches)&&d.matches.length&&d.loaded===plus(0)&&!d.matches.some(m=>m.ex)){matches=d.matches;day=d.day||"all";slip=(d.slip||[]).filter(find);sport=d.sport||"all";if(d.bank)$("bank").value=d.bank;if(d.stake!=null)$("stake").value=d.stake;
+  $("status").textContent="Matchs du jour chargés par Claude. Cotes indicatives."}
  all();renderTickets();
+ const wait=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))]);
  (async()=>{
-  try{sample=await window.claude?.use?.("sample");if(sample){const lim=await sample.limits?.();$("loadBtn").hidden=false;if(lim&&lim.webSearch===false)$("loadBtn").title="Recherche web indisponible : Claude répondra de mémoire."}}catch{}
- })();
- (async()=>{
+  let fresh=matches.length>0;
   try{
-   const u=await window.claude?.use?.("user");const d0=await window.claude?.use?.("db");if(!u||!d0)return;
-   uid=await u.id();if(!uid)return;db=d0;
-   const [s,c]=await Promise.all([db.collection(TK()).get(),db.doc(CACHE()).get().catch(()=>null)]);
-   const local=tickets.filter(t=>!s.docs.some(x=>x.id===t.id));
-   tickets=[...local,...s.docs.map(x=>({...x.data(),id:x.id}))].sort((a,b)=>(b.created||0)-(a.created||0));renderTickets();
-   if(c?.exists&&matches.some(m=>m.ex)&&!busy){const v=c.data(),keep=(v.matches||[]).filter(m=>!m.date||m.date>=plus(0));
-    if(keep.length){matches=keep.map(m=>({...m,m:m.m.map(x=>({...x})),src:[...(m.src||[])]}));slip=[];all();
-     const t=new Date(v.at);$("status").textContent=`${keep.length} matchs chargés par Claude le ${t.toLocaleDateString("fr-FR")} à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Relancez le chargement pour actualiser les cotes.`}}
+   const u=await wait(window.claude?.use?.("user"),15000),d0=await wait(window.claude?.use?.("db"),15000);
+   if(u&&d0){uid=await u.id();if(uid){db=d0;
+    const [s,c]=await wait(Promise.all([db.collection(TK()).get(),db.doc(CACHE()).get().catch(()=>null)]),10000)||[];
+    if(s){const local=tickets.filter(t=>!s.docs.some(x=>x.id===t.id));tickets=[...local,...s.docs.map(x=>({...x.data(),id:x.id}))].sort((a,b)=>(b.created||0)-(a.created||0))}
+    renderTickets();
+    if(!fresh&&c?.exists){const v=c.data();if(v.day===plus(0)&&(v.matches||[]).length){matches=v.matches.map(m=>({...m,m:m.m.map(x=>({...x})),src:[...(m.src||[])]}));fresh=true;all();snap();
+     const t=new Date(v.at);$("status").textContent=`${matches.length} matchs du jour chargés par Claude à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Cliquez « Actualiser » pour mettre les cotes à jour.`}}
+   }}
   }catch{renderTickets()}
+  try{sample=await window.claude?.use?.("sample")}catch{}
+  if(!sample){$("status").textContent="Claude n'est pas disponible ici : ouvrez la page sur claude.ai, connecté, pour charger les matchs du jour.";renderList();return}
+  $("loadBtn").hidden=false;
+  if(!fresh)loadReal();
  })();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
