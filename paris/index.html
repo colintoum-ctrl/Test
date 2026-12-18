@@ -209,7 +209,7 @@ function renderSports(){
  renderDays();
  $("sports").innerHTML=SPORTS.map(([k,l])=>{const n=k==="all"?byDay().length:byDay().filter(m=>m.sport===k).length;return `<button data-s="${k}" aria-pressed="${k===sport}">${l}${n?` (${n})`:""}</button>`}).join("");
  $("listTitle").textContent=(sport==="all"?"Matchs":NAME[sport])+(day==="all"?" à venir":" · "+dayLabel(day));
- $("loadBtn").textContent=sport==="all"?"Charger les vrais matchs avec Claude":"Charger les vrais matchs : "+NAME[sport];
+ if(!busy)$("loadBtn").textContent=sport==="all"?"Charger les vrais matchs avec Claude":"Charger les vrais matchs : "+NAME[sport];
 }
 function best(m){return m.m.reduce((a,b)=>ev(b)>ev(a)?b:a)}
 function renderList(){
@@ -292,31 +292,61 @@ async function saveTicket(){
  const c=combine(L),d=new Date();
  const tk={id:"t"+d.getTime(),date:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),created:d.getTime(),odds:+c.o.toFixed(2),prob:+c.p.toFixed(3),stake:+$("stake").value||0,status:"open",legs:L.map(l=>({label:l.x.l,match:l.m.home+" – "+l.m.away,odd:l.x.o}))};
  tickets.unshift(tk);renderTickets();slip=[];renderList();renderSlip();
- if(db)try{await db.doc("data/users/"+uid+"/tickets/"+tk.id).set(tk)}catch(err){$("status").textContent="Ticket non sauvegardé : "+(err.message||err)}
+ if(db)try{await db.doc(TK()+"/"+tk.id).set(tk)}catch(err){$("status").textContent="Ticket non sauvegardé : "+(err.message||err)}
 }
-async function setStatus(id,s){const t=tickets.find(x=>x.id===id);if(!t||t.status===s)return;t.status=s;renderTickets();if(db)try{await db.doc("data/users/"+uid+"/tickets/"+id).update({status:s})}catch{}}
-async function delTicket(id){tickets=tickets.filter(x=>x.id!==id);renderTickets();if(db)try{await db.doc("data/users/"+uid+"/tickets/"+id).delete()}catch{}}
+const TK=()=>"data/users/"+uid+"/lists/tickets";
+const CACHE=()=>"data/users/"+uid+"/lists/cache/matches";
+async function setStatus(id,s){const t=tickets.find(x=>x.id===id);if(!t||t.status===s)return;t.status=s;renderTickets();if(db)try{await db.doc(TK()+"/"+id).update({status:s})}catch{}}
+async function delTicket(id){tickets=tickets.filter(x=>x.id!==id);renderTickets();if(db)try{await db.doc(TK()+"/"+id).delete()}catch{}}
 
+const GROUPS=[
+ ["foot","Ligue 1, Ligue 2, Premier League et Championship anglais"],
+ ["foot","Liga espagnole, Serie A italienne, Bundesliga allemande et coupes nationales"],
+ ["foot","coupes d'Europe, Coupe de France, Liga Portugal, Eredivisie, Pro League belge, Süper Lig, Écosse, Arabie saoudite, MLS, Amérique du Sud et compétitions internationales"],
+ ["tennis","tennis (ATP, WTA, Challenger, exhibitions et compétitions par équipes)"],
+ ["basket","NBA"],
+ ["basket","Euroligue, Eurocoupe, Betclic Élite, Liga ACB et autres championnats de basket"],
+ ["rugby","Top 14, Pro D2, Champions Cup, Challenge Cup, Premiership, URC et Super Rugby"],
+ ["hockey","NHL, KHL, SHL, Liiga, DEL, Ligue Magnus et Ligue des champions de hockey"],
+ ["hand","Starligue, Bundesliga de handball, Ligue des champions et grandes compétitions de handball masculin et féminin"],
+ ["volley","volley-ball (Ligue A, Serie A, PlusLiga, Ligue des champions)"],
+ ["nfl","NFL et football universitaire NCAA"],
+ ["mma","MMA (UFC, PFL, Bellator) et boxe professionnelle"],
+ ["darts","fléchettes (PDC, championnat du monde et autres tournois)"]
+];
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g,"");
+const mkey=m=>m.sport+"|"+norm(m.home)+"|"+norm(m.away)+"|"+(m.date||"");
+function clean(arr,sp){
+ return arr.filter(x=>x&&x.home&&x.away&&Array.isArray(x.m)).map((x,i)=>({id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,sport:sp,comp:String(x.comp||""),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:/^\d{1,2}:\d{2}$/.test(x.time)?x.time.padStart(5,"0"):"",home:String(x.home),away:String(x.away),an:String(x.an||""),src:Array.isArray(x.src)?x.src.filter(s=>s&&typeof s.url==="string").map(s=>({url:s.url,title:String(s.title||"")})):[],ex:false,
+  m:x.m.filter(y=>y&&+y.o>1&&+y.p>0&&+y.p<1).map((y,j)=>({k:String(y.k||j),l:String(y.l||y.k),o:+(+y.o).toFixed(2),p:+(+y.p).toFixed(3)}))})).filter(x=>x.m.length&&(!x.date||x.date>=plus(0)));
+}
 async function loadReal(){
- if(!sample||busy)return;busy=true;const btn=$("loadBtn");btn.disabled=true;
- const today=new Date(),ds=today.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
- const which=sport==="all"?"plusieurs sports (football, tennis, basket, rugby, hockey, handball, et d'autres s'il y a des rencontres importantes)":NAME[sport];
- $("status").textContent="Claude cherche les prochains matchs et analyse les cotes…";
- const prompt=`Nous sommes le ${ds}. Cherche sur le web les vrais matchs importants des prochaines 48 heures en ${which}. Pour chacun, trouve les cotes actuelles des bookmakers (ou une estimation réaliste si introuvable) et estime TES propres probabilités à partir de la forme, des blessures, des confrontations et du contexte. Sois honnête : ta probabilité peut différer de la cote quand l'analyse le justifie, sinon reste proche de la probabilité implicite sans marge.
-Réponds UNIQUEMENT en JSON : un tableau de 6 à 10 objets {"sport": un de ${JSON.stringify(SPORTS.slice(1).map(s=>s[0]))}, "comp": compétition, "date": date du match à l'heure de Paris au format AAAA-MM-JJ, "time": heure de Paris au format HH:MM, "home", "away", "an": analyse en français de 1 à 2 phrases avec faits précis, "src":[{"url","title"}] (1 à 2 sources https), "m":[{"k": code court unique (1, N, 2, +2,5, BTTS...), "l": libellé du pari, "o": cote décimale, "p": ta probabilité entre 0 et 1}] avec 2 à 4 marchés}. Pour un sport sans nul, pas de "N". Les probabilités 1/N/2 d'un match doivent sommer à 1.`;
- try{
-  const r=await sample.json(prompt,{webSearch:true,modelTier:"default"});
-  const arr=(Array.isArray(r)?r:r?.matches||[]).filter(x=>x&&x.home&&x.away&&Array.isArray(x.m));
-  if(!arr.length)throw{message:"aucun match trouvé"};
-  const nw=arr.map((x,i)=>({id:"r"+Date.now()+i,sport:NAME[x.sport]?x.sport:"foot",comp:String(x.comp||""),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:"",time:/^\d{1,2}:\d{2}$/.test(x.time)?x.time.padStart(5,"0"):"",home:String(x.home),away:String(x.away),an:String(x.an||""),src:Array.isArray(x.src)?x.src.filter(s=>s&&typeof s.url==="string"):[],ex:false,
-   m:x.m.filter(y=>y&&+y.o>1&&+y.p>0&&+y.p<1).map((y,j)=>({k:String(y.k||j),l:String(y.l||y.k),o:+(+y.o).toFixed(2),p:+(+y.p).toFixed(3)}))})).filter(x=>x.m.length);
-  const keepSports=sport==="all"?[]:matches.filter(m=>!m.ex&&m.sport!==sport);
-  matches=[...nw,...keepSports];slip=slip.filter(find);
-  $("status").textContent=`${nw.length} matchs chargés le ${today.toLocaleDateString("fr-FR")} à ${today.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Cotes indicatives, à vérifier chez votre opérateur.`;
-  all();snap();
- }catch(err){
-  $("status").textContent=err?.code==="rate_limited"?"Trop de demandes : réessayez dans quelques minutes.":"Chargement impossible ("+(err?.message||"erreur")+"). Les matchs affichés restent ceux d'avant.";
- }finally{busy=false;btn.disabled=false}
+ if(!sample||busy)return;busy=true;const btn=$("loadBtn"),label=btn.textContent;btn.disabled=true;
+ const now=new Date(),ds=now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const todo=GROUPS.filter(g=>sport==="all"||g[0]===sport);
+ let done=0,found=0,fails=0,cleared=false,limited=false;
+ const prog=()=>{btn.textContent=`Chargement… ${done}/${todo.length}`;$("status").textContent=`Claude parcourt ${todo.length} catégories de compétitions : ${done} terminées, ${found} matchs trouvés. Les matchs s'ajoutent au fur et à mesure.`};
+ prog();
+ const one=async([sp,scope])=>{
+  const prompt=`Nous sommes le ${ds} (heure de Paris). Cherche sur le web TOUS les matchs programmés en ${scope} entre aujourd'hui (${plus(0)}) et le ${plus(2)} inclus, pas seulement les affiches : liste chaque rencontre du calendrier, jusqu'à 18 matchs, en commençant par les plus proches. N'invente aucun match : si une compétition ne joue pas ces jours-là, ignore-la ; si rien n'est programmé, renvoie [].
+Pour chaque match, trouve les cotes actuelles des bookmakers (ou une estimation réaliste si introuvable) et estime TES probabilités à partir de la forme, des absences, des confrontations et du contexte ; reste proche de la probabilité implicite sans marge sauf si l'analyse justifie un écart.
+Réponds UNIQUEMENT en JSON : un tableau d'objets {"comp": compétition, "date": "AAAA-MM-JJ" heure de Paris, "time": "HH:MM" heure de Paris, "home", "away", "an": une phrase d'analyse en français avec un fait précis, "src":[{"url","title"}] (1 source https), "m":[{"k": code court unique (1, N, 2, +2,5, BTTS...), "l": libellé du pari, "o": cote décimale, "p": probabilité entre 0 et 1}] avec 2 ou 3 marchés}. Pas de "N" pour un sport sans nul. Les probabilités 1/N/2 d'un match somment à 1.`;
+  try{
+   const r=await sample.json(prompt,{webSearch:true});
+   const nw=clean(Array.isArray(r)?r:r?.matches||[],sp);
+   if(!cleared){cleared=true;matches=matches.filter(m=>!m.ex&&sport!=="all"&&m.sport!==sport)}
+   const seen=new Set(matches.map(mkey));
+   for(const m of nw)if(!seen.has(mkey(m))){seen.add(mkey(m));matches.push(m);found++}
+   slip=slip.filter(find);all();snap();
+  }catch(err){fails++;if(err?.code==="rate_limited")limited=true}
+  done++;prog();
+ };
+ const q=todo.slice();
+ await Promise.all(Array.from({length:Math.min(4,q.length)},async()=>{while(q.length&&!limited)await one(q.shift())}));
+ const t=new Date();
+ $("status").textContent=(found?`${found} matchs chargés le ${t.toLocaleDateString("fr-FR")} à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} sur les 3 prochains jours. Cotes indicatives, à vérifier chez votre opérateur.`:"Aucun match trouvé.")+(limited?" Limite de demandes atteinte : relancez dans quelques minutes pour compléter.":fails?` ${fails} catégorie(s) n'ont pas répondu, relancez pour les compléter.`:"");
+ btn.textContent=label;btn.disabled=false;busy=false;
+ if(db&&found)try{await db.doc(CACHE()).set({at:t.getTime(),matches:matches.filter(m=>!m.ex)})}catch{}
 }
 
 function start(d){
@@ -330,10 +360,12 @@ function start(d){
   try{
    const u=await window.claude?.use?.("user");const d0=await window.claude?.use?.("db");if(!u||!d0)return;
    uid=await u.id();if(!uid)return;db=d0;
-   const to=setTimeout(()=>{},10000);
-   const s=await db.collection("data/users/"+uid+"/tickets").orderBy("created","desc").limit(100).get();clearTimeout(to);
+   const [s,c]=await Promise.all([db.collection(TK()).get(),db.doc(CACHE()).get().catch(()=>null)]);
    const local=tickets.filter(t=>!s.docs.some(x=>x.id===t.id));
-   tickets=[...local,...s.docs.map(x=>({...x.data(),id:x.id}))];renderTickets();
+   tickets=[...local,...s.docs.map(x=>({...x.data(),id:x.id}))].sort((a,b)=>(b.created||0)-(a.created||0));renderTickets();
+   if(c?.exists&&matches.some(m=>m.ex)&&!busy){const v=c.data(),keep=(v.matches||[]).filter(m=>!m.date||m.date>=plus(0));
+    if(keep.length){matches=keep.map(m=>({...m,m:m.m.map(x=>({...x})),src:[...(m.src||[])]}));slip=[];all();
+     const t=new Date(v.at);$("status").textContent=`${keep.length} matchs chargés par Claude le ${t.toLocaleDateString("fr-FR")} à ${t.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}. Relancez le chargement pour actualiser les cotes.`}}
   }catch{renderTickets()}
  })();
 }
